@@ -238,11 +238,11 @@ function orderFormHTML(soldout) {
       '<div><label class="shop-label" for="f_name">お名前<span class="req">必須</span></label><input class="shop-input" type="text" id="f_name" placeholder="山田 太郎"></div>' +
       '<div><label class="shop-label" for="f_mail">メールアドレス<span class="req">必須</span></label><input class="shop-input" type="email" id="f_mail" placeholder="name@example.com"></div>' +
       '<div><label class="shop-label" for="f_zip">郵便番号<span class="req">必須</span></label>' +
-        '<div class="zip-row"><input class="shop-input" type="text" id="f_zip" placeholder="2340051" maxlength="8"><button type="button" id="zipBtn">住所を自動入力</button></div>' +
+        '<div class="zip-row"><input class="shop-input" type="text" id="f_zip" placeholder="1000005" maxlength="8"><button type="button" id="zipBtn">住所を自動入力</button></div>' +
         '<div class="zip-msg" id="zipMsg">7桁を入力すると自動で住所が入ります</div></div>' +
       '<div><label class="shop-label" for="f_tel">電話番号</label><input class="shop-input" type="tel" id="f_tel" placeholder="090-1234-5678"></div>' +
-      '<div class="full"><label class="shop-label" for="f_addr">住所<span class="req">必須</span></label><input class="shop-input" type="text" id="f_addr" placeholder="神奈川県横浜市港南区日野中央"></div>' +
-      '<div class="full"><label class="shop-label" for="f_addr2">番地・建物名<span class="req">必須</span></label><input class="shop-input" type="text" id="f_addr2" placeholder="1-10-14-2"></div>' +
+      '<div class="full"><label class="shop-label" for="f_addr">住所<span class="req">必須</span></label><input class="shop-input" type="text" id="f_addr" placeholder="東京都千代田区丸の内"></div>' +
+      '<div class="full"><label class="shop-label" for="f_addr2">番地・建物名<span class="req">必須</span></label><input class="shop-input" type="text" id="f_addr2" placeholder="1-1-1 〇〇マンション101"></div>' +
       '<div class="full"><label class="shop-label" for="f_note">ご要望など</label><textarea class="shop-area" id="f_note" placeholder="ご質問やご要望がありましたらご記入ください"></textarea></div>' +
       '<div class="full"><label class="shop-label">お支払い方法<span class="req">必須</span></label>' +
         '<div class="pay-opts" id="payOpts">' +
@@ -260,7 +260,7 @@ function orderFormHTML(soldout) {
 }
 
 /* ---------- 郵便番号 → 住所 ---------- */
-var ZIP_FALLBACK = { '2340051': ['神奈川県', '横浜市港南区', '日野中央'], '1000001': ['東京都', '千代田区', '千代田'],
+var ZIP_FALLBACK = { '1000005': ['東京都', '千代田区', '丸の内'], '1000001': ['東京都', '千代田区', '千代田'],
   '5300001': ['大阪府', '大阪市北区', '梅田'], '0600001': ['北海道', '札幌市中央区', '北一条西'],
   '9000001': ['沖縄県', '那覇市', '港町'], '6008216': ['京都府', '京都市下京区', '塩小路通'], '4600008': ['愛知県', '名古屋市中区', '栄'] };
 
