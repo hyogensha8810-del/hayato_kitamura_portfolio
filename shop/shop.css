@@ -94,7 +94,7 @@
 
 /* 注意書きの枠内に置くボタン型リンク */
 .shop-notice .shop-more {
-  display: inline-block; margin-top: 14px; padding: 9px 18px;
+  display: block; width: fit-content; margin-top: 16px; padding: 9px 18px;
   border: 1px solid rgba(201,161,92,.55); border-bottom-color: rgba(201,161,92,.55);
   letter-spacing: .1em; text-decoration: none;
   transition: background-color .3s, opacity .3s;
