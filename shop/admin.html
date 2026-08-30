@@ -82,14 +82,14 @@ var HEADER = [
 '   -------------------------------------------------------',
 '   id        … 半角英数字。他とかぶらない名前。あとから変えない',
 '   title     … 作品タイトル（お客様に表示されます）',
-"   type      … 'photo' = 写真プリント / 'oil' = 油絵風ポスター",
+"   type      … 'photo' = 写真プリント / 'oil' = キャンバス作品",
 "   kind      … 'print' = 都度印刷（サイズ選択あり）",
 "                'framed' = 印刷済み・額付きの1点もの",
 '   place     … 撮影地',
 '   year      … 撮影年',
 '   desc      … 作品説明（2〜3行）',
 '   images    … 1枚目=作品本体、2枚目以降=飾った様子',
-'   prices    … サイズ別の価格（送料込み）。null にするとそのサイズは選べません',
+'   prices    … 写真プリントのみ使用。サイズ別の価格（送料込み）。null で選択肢から除外',
 "   status    … 'public' = 公開 / 'draft' = 下書き（一覧に出ません）",
 '',
 "   ▼ kind が 'framed' のときだけ使う項目",
@@ -101,7 +101,9 @@ var HEADER = [
 
 function serialize() {
   var out = {
-    sizes: D.sizes, lead: D.lead, repeatDiscount: D.repeatDiscount,
+    sizes: D.sizes, pausedSizes: D.pausedSizes,
+    canvasSizes: D.canvasSizes, canvasPrices: D.canvasPrices, canvasInfo: D.canvasInfo,
+    lead: D.lead, repeatDiscount: D.repeatDiscount,
     shippingIncluded: D.shippingIncluded, formspreeId: D.formspreeId, products: D.products
   };
   return HEADER + JSON.stringify(out, null, 2) + ';\n';
@@ -270,7 +272,7 @@ function bindCleanup() {
 }
 function drawList() {
   el('admList').innerHTML = D.products.map(function (p) {
-    var t = p.kind === 'framed' ? '額付き1点もの' : (p.type === 'oil' ? '油絵風' : '写真');
+    var t = p.kind === 'framed' ? '額付き1点もの' : (p.type === 'oil' ? 'キャンバス' : '写真');
     var s = p.status === 'public' ? '公開中' : '下書き';
     return '<button class="adm-item' + (sel === p.id ? ' on' : '') + '" data-a="' + p.id + '">' +
       '<img src="' + (p.images && p.images[0] || '') + '" alt="">' +
@@ -310,7 +312,7 @@ function drawPanel() {
     '<div class="adm-row"><span>作品タイトル</span><input class="shop-input" id="a_title" value="' + esc(p.title) + '"></div>' +
     '<div class="adm-row"><span>種別</span><select class="shop-select" id="a_kind">' +
       '<option value="photo"' + (p.type === 'photo' && !framed ? ' selected' : '') + '>写真プリント（都度印刷）</option>' +
-      '<option value="oil"' + (p.type === 'oil' ? ' selected' : '') + '>油絵風ポスター（都度印刷）</option>' +
+      '<option value="oil"' + (p.type === 'oil' ? ' selected' : '') + '>キャンバス作品（都度印刷）</option>' +
       '<option value="framed"' + (framed ? ' selected' : '') + '>1点もの・額付き（在庫制）</option></select></div>' +
     '<div class="adm-row"><span>撮影地</span><input class="shop-input" id="a_place" value="' + esc(p.place) + '"></div>' +
     '<div class="adm-row"><span>撮影年</span><input class="shop-input" id="a_year" value="' + esc(p.year) + '"></div>' +
@@ -332,14 +334,19 @@ function drawPanel() {
         '<div class="adm-row"><span>在庫</span><select class="shop-select" id="a_stock">' +
           '<option value="1"' + (p.stock > 0 ? ' selected' : '') + '>販売中（残り1点）</option>' +
           '<option value="0"' + (p.stock <= 0 ? ' selected' : '') + '>SOLD OUT</option></select></div>'
-      : '<div class="adm-row"><span>サイズ別価格</span><div class="adm-prices">' +
-          D.sizes.map(function (s) {
-            var v = p.prices && p.prices[s.key];
-            return '<div><label>' + s.label + '（' + s.mm + '）</label>' +
-              '<input class="shop-input" type="number" data-price="' + s.key + '" value="' + (v || '') + '" placeholder="取扱なし"></div>'; }).join('') +
-        '</div></div>' +
-        '<div class="adm-row"><span></span><p class="adm-note">空欄にすると、そのサイズは選択肢に出なくなります（元データの解像度が足りない場合など）。<br>' +
-        '価格には送料を含めてください。目安：ハガキ〜A4 ' + yen(ship.small) + ' / A3・A2 ' + yen(ship.mid) + ' / A1 ' + yen(ship.large) + '</p></div>') +
+      : (p.type === 'oil'
+          ? '<div class="adm-row"><span>サイズ別価格</span><p class="adm-note">キャンバス作品の価格は<b style="color:var(--accent);font-weight:400">全作品共通</b>です。この作品だけ個別に変更することはできません。<br>' +
+              D.canvasSizes.map(function (s) { return s.label + '：' + yen(D.canvasPrices[s.key]); }).join(' ／ ') +
+              '<br>価格表そのものを変更したい場合はクロにご相談ください。</p></div>'
+          : '<div class="adm-row"><span>サイズ別価格</span><div class="adm-prices">' +
+              D.sizes.map(function (s) {
+                var v = p.prices && p.prices[s.key];
+                var pausedTag = (D.pausedSizes || []).indexOf(s.key) >= 0 ? ' <span style="color:var(--accent)">（準備中）</span>' : '';
+                return '<div><label>' + s.label + pausedTag + '（' + s.mm + '）</label>' +
+                  '<input class="shop-input" type="number" data-price="' + s.key + '" value="' + (v || '') + '" placeholder="取扱なし"></div>'; }).join('') +
+            '</div></div>' +
+            '<div class="adm-row"><span></span><p class="adm-note">空欄にすると、そのサイズは選択肢に出なくなります（元データの解像度が足りない場合など）。<br>' +
+            '価格には送料を含めてください。目安：ハガキ〜A4 ' + yen(ship.small) + ' / A3・A2 ' + yen(ship.mid) + ' / A1 ' + yen(ship.large) + '</p></div>')) +
     '<div class="adm-row"><span>公開状態</span><select class="shop-select" id="a_status">' +
       '<option value="public"' + (p.status === 'public' ? ' selected' : '') + '>公開</option>' +
       '<option value="draft"' + (p.status === 'draft' ? ' selected' : '') + '>下書き（一覧に出しません）</option></select></div>' +
@@ -374,10 +381,13 @@ function drawPanel() {
       /* prices は消さずに残す。種別を写真に戻したとき価格が復活します */
     } else {
       p.kind = 'print'; p.type = k;
-      if (!p.prices) p.prices = { postcard: null, a5: null, a4: null, a3: null, a2: null, a1: null };
-      qsa('#admPanel [data-price]').forEach(function (i) {
-        var v = i.value.trim(); p.prices[i.dataset.price] = v ? +v : null;
-      });
+      if (k === 'photo') {
+        if (!p.prices) p.prices = { postcard: null, a5: null, a4: null, a3: null, a2: null, a1: null };
+        qsa('#admPanel [data-price]').forEach(function (i) {
+          var v = i.value.trim(); p.prices[i.dataset.price] = v ? +v : null;
+        });
+      }
+      /* 'oil'（キャンバス作品）は全作品共通の canvasPrices を使うため、ここでは何もしない */
       /* framed 用の項目も消さずに残す（額付きに戻したとき復活します） */
     }
   }
