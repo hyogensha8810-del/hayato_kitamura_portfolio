@@ -214,7 +214,7 @@
         '写真作品にデジタルで油彩調の加工をほどこし、中目のキャンバス生地へ直接プリントしたものです。' +
         '実際の絵具の凹凸や筆跡はありませんが、生地の織り目とパネルの厚みによって、紙のプリントとは異なる質感に仕上がります。' +
         'プリントしたキャンバスは木製パネルへ張り込んでお届けするため、額縁をご用意いただく必要はありません。' +
-        '<a class="shop-more" href="canvas.html">キャンバス生地について →</a>' +
+        '<a class="shop-more" href="canvas.html" target="_blank" rel="noopener">キャンバス生地について →</a>' +
         '</div>'
       : '';
     var frameNote = framed
@@ -242,7 +242,7 @@
       (framed
         ? '<div class="shop-calc" style="margin-top:28px"><div class="grand"><span class="lb">価格（税込・送料込）</span><span class="vl">' + yen(p.framedPrice) + '</span></div>' +
           '<div class="when">在庫：' + (soldout ? 'SOLD OUT' : '残り1点') + ' / ご入金確認後 3営業日以内に発送</div></div>'
-        : postcardNotice + '<table class="price-table"><thead><tr><th>SIZE</th><th>実寸</th><th>用途の目安</th><th>価格</th></tr></thead><tbody id="priceRows">' + rows + '</tbody></table>' +
+        : postcardNotice + '<table class="price-table"><thead><tr><th>SIZE</th><th>実寸</th><th>用途の目安</th><th>価格（税込）</th></tr></thead><tbody id="priceRows">' + rows + '</tbody></table>' +
           '<div class="shop-fields">' +
           '<div class="f2"><label class="shop-label" for="sizeSel">サイズ</label><select class="shop-select" id="sizeSel">' +
           avail.map(function (s) { return '<option value="' + s.key + '">' + s.label + ' — ' + s.mm + '</option>'; }).join('') + '</select></div>' +
