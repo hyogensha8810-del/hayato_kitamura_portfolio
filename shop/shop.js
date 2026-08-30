@@ -19,12 +19,24 @@
   function qs(s) { return document.querySelector(s); }
   function qsa(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
   function param(k) { return new URLSearchParams(location.search).get(k); }
-  function sizeOf(k) { for (var i = 0; i < D.sizes.length; i++) if (D.sizes[i].key === k) return D.sizes[i]; return D.sizes[0]; }
+  function allSizeDefs() { return (D.sizes || []).concat(D.canvasSizes || []); }
+  function sizeOf(k) { var pool = allSizeDefs(); for (var i = 0; i < pool.length; i++) if (pool[i].key === k) return pool[i]; return D.sizes[0]; }
   function bandOf(k) { return sizeOf(k).band; }
+  function isPaused(k) { return (D.pausedSizes || []).indexOf(k) >= 0; }
+  function unitPrice(p, k) { return p.type === 'oil' ? (D.canvasPrices || {})[k] : (p.prices && p.prices[k]); }
   function product(id) { for (var i = 0; i < D.products.length; i++) if (D.products[i].id === id) return D.products[i]; return null; }
   function minPrice(p) {
     if (p.kind === 'framed') return p.framedPrice;
-    var v = []; for (var i = 0; i < D.sizes.length; i++) { var x = p.prices && p.prices[D.sizes[i].key]; if (x) v.push(x); }
+    if (p.type === 'oil') {
+      var cv = []; for (var key in (D.canvasPrices || {})) if (D.canvasPrices[key]) cv.push(D.canvasPrices[key]);
+      return cv.length ? Math.min.apply(null, cv) : 0;
+    }
+    var v = [];
+    for (var i = 0; i < D.sizes.length; i++) {
+      var sk = D.sizes[i].key;
+      if (isPaused(sk)) continue;
+      var x = p.prices && p.prices[sk]; if (x) v.push(x);
+    }
     return v.length ? Math.min.apply(null, v) : 0;
   }
   function isDemo() { return !D.formspreeId || D.formspreeId.indexOf('YOUR_') === 0; }
@@ -80,7 +92,7 @@
   function card(p) {
     var badge = p.kind === 'framed'
       ? '<span class="shop-badge gold">1点もの・額付き</span>'
-      : (p.type === 'oil' ? '<span class="shop-badge">油絵風ポスター</span>' : '');
+      : (p.type === 'oil' ? '<span class="shop-badge">キャンバス作品</span>' : '');
     var sold = (p.kind === 'framed' && p.stock <= 0) ? '<div class="shop-sold">SOLD OUT</div>' : '';
     var price = p.kind === 'framed' ? yen(p.framedPrice) : yen(minPrice(p)) + '〜';
     return '<div class="shop-card">' +
@@ -141,7 +153,7 @@
   function calc() {
     var p = product(cur.id);
     if (!p || p.kind === 'framed') return null;
-    var unit = p.prices[cur.size], q = Math.max(1, cur.qty | 0), d = D.repeatDiscount[bandOf(cur.size)];
+    var unit = unitPrice(p, cur.size), q = Math.max(1, cur.qty | 0), d = D.repeatDiscount[bandOf(cur.size)];
     return { unit: unit, q: q, d: d, size: sizeOf(cur.size),
       saved: (q - 1) * d, total: unit + (q - 1) * Math.max(0, unit - d) };
   }
@@ -168,40 +180,69 @@
 
     var framed = p.kind === 'framed';
     var soldout = framed && p.stock <= 0;
-    var avail = framed ? [] : D.sizes.filter(function (s) { return p.prices && p.prices[s.key]; });
+    var isCanvas = p.type === 'oil' && !framed;
+
+    var avail;
+    if (framed) avail = [];
+    else if (isCanvas) avail = D.canvasSizes.slice();
+    else avail = D.sizes.filter(function (s) { return p.prices && p.prices[s.key] && !isPaused(s.key); });
+
     cur = { id: p.id, size: framed ? p.fixedSize : (avail[0] || D.sizes[0]).key, qty: 1 };
 
-    var rows = framed ? '' :
-      avail.map(function (s) {
+    var rows;
+    if (framed) {
+      rows = '';
+    } else if (isCanvas) {
+      rows = avail.map(function (s) {
+        return '<tr data-r="' + s.key + '"><td>' + s.label + '</td><td class="dim">' + s.mm +
+          '</td><td class="dim">' + s.use + '</td><td>' + yen(D.canvasPrices[s.key]) + '</td></tr>'; }).join('');
+    } else {
+      rows = avail.map(function (s) {
         return '<tr data-r="' + s.key + '"><td>' + s.label + '</td><td class="dim">' + s.mm +
           '</td><td class="dim">' + s.use + '</td><td>' + yen(p.prices[s.key]) + '</td></tr>'; }).join('') +
-      D.sizes.filter(function (s) { return !p.prices || !p.prices[s.key]; }).map(function (s) {
-        return '<tr class="na"><td>' + s.label + '</td><td class="dim">' + s.mm + '</td><td class="dim">—</td><td>取扱なし</td></tr>'; }).join('');
+      D.sizes.filter(function (s) { return (!p.prices || !p.prices[s.key]) && !isPaused(s.key); }).map(function (s) {
+        return '<tr class="na"><td>' + s.label + '</td><td class="dim">' + s.mm + '</td><td class="dim">—</td><td>取扱なし</td></tr>'; }).join('') +
+      D.sizes.filter(function (s) { return isPaused(s.key); }).map(function (s) {
+        return '<tr class="na"><td>' + s.label + '</td><td class="dim">' + s.mm + '</td><td class="dim">—</td><td>準備中</td></tr>'; }).join('');
+    }
 
-    var oilNote = p.type === 'oil'
-      ? '<div class="shop-notice"><b>本商品は油彩画ではありません</b>写真作品にデジタルで油絵調の加工を施し、専用紙に印刷したポスターです。実際の絵具の凹凸や筆跡はありません。</div>' : '';
+    var postcardNotice = (!framed && !isCanvas && isPaused('postcard'))
+      ? '<div class="shop-notice"><b>ポストカードサイズは現在準備中です</b>再開までしばらくお待ちください。</div>' : '';
+
+    var canvasInfoBlock = isCanvas
+      ? '<div class="shop-notice"><b>本商品は油彩画ではありません</b>' +
+        '写真作品にデジタルで油彩調の加工をほどこし、中目のキャンバス生地へ直接プリントしたものです。' +
+        '実際の絵具の凹凸や筆跡はありませんが、生地の織り目とパネルの厚みによって、紙のプリントとは異なる質感に仕上がります。' +
+        'プリントしたキャンバスは木製パネルへ張り込んでお届けするため、額縁をご用意いただく必要はありません。' +
+        '<a class="shop-more" href="canvas.html">キャンバス生地について →</a>' +
+        '</div>'
+      : '';
     var frameNote = framed
       ? '<div class="shop-notice"><b>額装済みの1点ものです</b>' + sizeOf(p.fixedSize).label + 'サイズでプリントし、マット＋木製額に収めた状態でお届けします。在庫は1点のみで、追加制作の予定はありません。</div>'
-      : '<div class="shop-meta">額縁は付属しません。プリントのみのお届けです。</div>';
+      : (isCanvas
+          ? '<div class="shop-notice"><b>木製パネル張り込み仕上げ</b>木製パネルに張り込んだ状態でお届けします。額縁は不要です。<br>お届け目安：ご入金確認後 2〜3週間</div>'
+          : '<div class="shop-meta">額縁は付属しません。プリントのみのお届けです。</div>');
 
     el('prodBody').innerHTML =
       '<a class="shop-back" href="index.html">← 一覧にもどる</a>' +
       '<div class="shop-detail">' +
       '<div class="shop-gal">' +
       '<div class="gal-main"><img id="galMain" src="' + p.images[0] + '" alt="' + esc(p.title) + '"></div>' +
-      '<div class="gal-thumbs">' + p.images.map(function (s, i) {
-        return '<button class="' + (i ? '' : 'on') + '" data-i="' + i + '" aria-label="画像' + (i + 1) + '"><img src="' + s + '" alt=""></button>'; }).join('') + '</div>' +
-      '<div class="gal-note">' + (framed ? '2枚目：額装の状態 3枚目：飾ったときの雰囲気' : '2枚目以降は、実際に部屋へ飾ったときの雰囲気です') + '</div>' +
+      (p.images.length > 1
+        ? '<div class="gal-thumbs">' + p.images.map(function (s, i) {
+            return '<button class="' + (i ? '' : 'on') + '" data-i="' + i + '" aria-label="画像' + (i + 1) + '"><img src="' + s + '" alt=""></button>'; }).join('') + '</div>' +
+          '<div class="gal-note">' + (framed ? '2枚目：額装の状態 3枚目：飾ったときの雰囲気' : '2枚目以降は、実際に部屋へ飾ったときの雰囲気です') + '</div>'
+        : '') +
       '</div>' +
       '<div class="shop-info">' +
       '<h1>' + esc(p.title) + '</h1>' +
       '<div class="sub">' + [esc(p.place), esc(p.year), 'FREE SHIPPING']
         .filter(function (s) { return s; }).join(' / ') + '</div>' +
-      (p.desc ? '<p class="body">' + esc(p.desc).replace(/\n/g, '<br>') + '</p>' : '') + oilNote +
+      (p.desc ? '<p class="body">' + esc(p.desc).replace(/\n/g, '<br>') + '</p>' : '') + canvasInfoBlock +
       (framed
         ? '<div class="shop-calc" style="margin-top:28px"><div class="grand"><span class="lb">価格（税込・送料込）</span><span class="vl">' + yen(p.framedPrice) + '</span></div>' +
           '<div class="when">在庫：' + (soldout ? 'SOLD OUT' : '残り1点') + ' / ご入金確認後 3営業日以内に発送</div></div>'
-        : '<table class="price-table"><thead><tr><th>SIZE</th><th>実寸</th><th>用途の目安</th><th>価格</th></tr></thead><tbody id="priceRows">' + rows + '</tbody></table>' +
+        : postcardNotice + '<table class="price-table"><thead><tr><th>SIZE</th><th>実寸</th><th>用途の目安</th><th>価格</th></tr></thead><tbody id="priceRows">' + rows + '</tbody></table>' +
           '<div class="shop-fields">' +
           '<div class="f2"><label class="shop-label" for="sizeSel">サイズ</label><select class="shop-select" id="sizeSel">' +
           avail.map(function (s) { return '<option value="' + s.key + '">' + s.label + ' — ' + s.mm + '</option>'; }).join('') + '</select></div>' +
@@ -311,7 +352,7 @@
   }
   function mailBody(o) {
     return '── ご注文内容 ─────────────\n' +
-      '作品名 ：' + o.p.title + (o.p.type === 'oil' ? '（油絵風ポスター／印刷物）' : '') + '\n' +
+      '作品名 ：' + o.p.title + (o.p.type === 'oil' ? '（キャンバス作品／印刷物）' : '') + '\n' +
       '種別 ：' + (o.framed ? '1点もの・額装済み' : '都度印刷・額なし') + '\n' +
       'サイズ ：' + o.sizeLabel + '\n' +
       '数量 ：' + o.qty + (o.framed ? '点' : '枚') + '\n' +
@@ -342,7 +383,7 @@
       '<h3>CONFIRM</h3>' +
       '<div class="warn">まだ確定していません。内容をご確認のうえ「注文を確定する」を押してください。</div>' +
       '<dl>' +
-      '<div><dt>作品</dt><dd>' + esc(o.p.title) + (o.p.type === 'oil' ? '<span class="s">油絵風ポスター（油彩画ではなく印刷物です）</span>' : '') + '</dd></div>' +
+      '<div><dt>作品</dt><dd>' + esc(o.p.title) + (o.p.type === 'oil' ? '<span class="s">キャンバス作品（油彩画ではなく、キャンバス地への印刷です）</span>' : '') + '</dd></div>' +
       '<div><dt>サイズ・数量</dt><dd>' + o.sizeLabel + ' × ' + o.qty + (o.framed ? '点' : '枚') +
       '<span class="s">' + (o.framed ? '額装済み' : '額縁は付属しません') + '</span></dd></div>' +
       '<div><dt>送料</dt><dd>無料<span class="s">価格に含まれています</span></dd></div>' +
@@ -440,7 +481,7 @@
       ['お支払い時期', 'ご注文後にお送りする確認メールに記載の方法で、7日以内にお支払いください。\nご入金の確認をもって、ご注文の確定とさせていただきます。'],
       ['商品の引渡時期', 'ご入金の確認後、下記の期間を目安に発送いたします。\n・ハガキ／A5／A4：3〜5営業日\n・A3／A2：2〜3週間\n・A1：3〜4週間\n・印刷済み・額付き作品：3営業日以内\n\nすべての作品はご注文をいただいてから1点ずつ印刷しております。制作状況により前後する場合は、あらかじめメールにてご連絡いたします。'],
       ['返品・交換について', '本商品は、ご注文をいただいてから1点ずつ制作するオーダーメイド品のため、お客様のご都合による返品・交換・キャンセルはお受けできません。\n\nただし以下の場合は、商品到着後7日以内にご連絡いただければ、送料当方負担にて交換または返金の対応をいたします。\n・輸送中の破損、汚損があった場合\n・ご注文と異なる作品、サイズが届いた場合\n・印刷不良（色ムラ、スジ、傷など）があった場合'],
-      ['商品について', '「油絵風ポスター」は油彩画ではありません。写真作品にデジタル加工を施し、専用紙に印刷したポスターです。実際の絵具の凹凸や筆跡はありません。\n\nすべての作品に額縁は付属しません（プリントのみのお届けです）。ただし「1点もの・額付き」と明記された商品のみ、額縁が付属いたします。'],
+      ['商品について', '「キャンバス作品」は油彩画ではありません。写真作品にデジタルで油彩調の加工を施し、中目のキャンバス生地へ直接プリントし、木製パネルに張り込んだ状態でお届けします。絵具を重ねた筆跡の盛り上がりはございません。\n\n「写真プリント」は専用紙への印刷です。\n\n額縁は「写真プリント」「キャンバス作品」には付属しません（キャンバス作品は木製パネル張り込み済みのため額縁は不要です）。「1点もの・額付き」と明記された商品のみ、額縁が付属いたします。'],
       ['販売数量', '1回のご注文につき同一作品9枚まで。10枚以上をご希望の場合はお問い合わせフォームよりご相談ください。']
     ]],
     privacy: ['プライバシーポリシー', [
@@ -459,8 +500,8 @@
       ['お支払い方法', '銀行振込／PayPay／クレジットカード（Square）からお選びいただけます。\nご注文後、こちらから該当のご案内メールをお送りします。ご注文の時点ではお支払いは発生しません。'],
       ['複数枚のご注文', '同じ作品を複数枚ご注文の場合、まとめて1つの梱包でお送りするため、2枚目以降は送料相当分をお値引きします。金額は商品ページで自動計算されます。'],
       ['10枚以上のご注文', '印刷と発送の調整が必要なため、個別にお見積りいたします。お問い合わせフォーム、または hyogensha8810@gmail.com までご相談ください。'],
-      ['額縁について', '額縁は付属しません（プリントのみのお届けです）。「1点もの・額付き」と表示された作品のみ、額装した状態でお届けします。'],
-      ['油絵風ポスターについて', '油彩画ではありません。写真作品にデジタルで油絵調の加工を施し、専用紙に印刷したポスターです。実際の絵具の凹凸や筆跡はありません。'],
+      ['額縁について', '写真プリントに額縁は付属しません（プリントのみのお届けです）。キャンバス作品は木製パネルに張り込んだ状態でお届けするため、額縁は不要です。「1点もの・額付き」と表示された作品のみ、額装した状態でお届けします。'],
+      ['キャンバス作品について', '油彩画ではありません。写真作品にデジタルで油彩調の加工を施し、中目のキャンバス生地へ直接プリントし、木製パネルに張り込んだ状態でお届けします。額縁は不要です。詳しくは各商品ページの「キャンバス作品について」をご覧ください。'],
       ['作品の取り扱い', '直射日光の当たる場所では退色が早まります。飾る際は直射日光を避け、湿気の少ない場所をおすすめします。']
     ]],
     corporate: ['法人のお客様へ', [
@@ -482,6 +523,18 @@
       '<p class="page-title-jp">' + doc[0] + '</p>' +
       '<dl class="doc-list">' + doc[1].map(function (r) {
         return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>' +
+      '<div style="margin-top:44px"><a class="shop-back" href="index.html">← SHOPにもどる</a></div></div>';
+  };
+
+  /* ---------- キャンバス作品について（説明ページ） ---------- */
+  window.shopInitCanvasInfo = function () {
+    chrome('Shop');
+    document.title = 'キャンバス作品について | HAYATO KITAMURA';
+    document.querySelector('.shop-body').innerHTML =
+      '<div style="max-width:720px">' +
+      '<h1 class="page-title">CANVAS</h1>' +
+      '<p class="page-title-jp">キャンバス作品について</p>' +
+      '<p style="font-size:.92rem;line-height:2.15;color:var(--text)">' + esc(D.canvasInfo).replace(/\n/g, '<br>') + '</p>' +
       '<div style="margin-top:44px"><a class="shop-back" href="index.html">← SHOPにもどる</a></div></div>';
   };
 
