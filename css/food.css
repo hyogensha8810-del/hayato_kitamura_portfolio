@@ -35,6 +35,8 @@
 .food-table th { padding-right: 24px; }
 .food-table th span { display: block; font-size: .84rem; color: var(--text-dim); }
 .food-table td { text-align: right; white-space: nowrap; color: var(--accent); font-size: 1.1rem; }
+.food-table tr:first-child th, .food-table tr:first-child td { padding-top: 6px; }
+.food-steps li:first-child { padding-top: 6px; }
 .food-table + p { margin-top: 24px; }
 
 .food-steps { list-style: none; counter-reset: s; }
