@@ -58,8 +58,8 @@
   /* ---------- 共通の骨組み ---------- */
   function chrome(active) {
     var nav = [
-      ['../index.html', 'Works'], ['../food-photography.html', 'Service &amp; Price'], ['../about.html', 'About'],
-      ['../awards.html', 'Awards'], ['index.html', 'Shop'], ['../contact.html', 'Contact']
+      ['../index.html', 'Works'], ['../about.html', 'About'],
+      ['../awards.html', 'Awards'], ['../food-photography.html', 'Service &amp; Price'], ['index.html', 'Shop'], ['../contact.html', 'Contact']
     ].map(function (n) {
       return '<a href="' + n[0] + '"' + (n[1] === active ? ' class="active"' : '') + '>' + n[1] + '</a>';
     }).join('');
